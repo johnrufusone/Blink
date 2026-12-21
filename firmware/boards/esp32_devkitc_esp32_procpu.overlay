@@ -228,10 +228,19 @@
 		 * vertical. Horizontal (min-y/max-y) landed at ~1.0 in pass 1;
 		 * vertical (min-x/max-x) needed pass 2 to shed a +10% gain and a
 		 * ~24px "reads too high" offset. */
-		min-x = <559>;
-		max-x = <3818>;
-		min-y = <321>;
-		max-y = <3626>;
+		/* Re-fitted 2026-12-21 for this fork's unit (board id b8bb1183ee2c,
+		 * one of a 2-pack of "2.8 HD" TPM408 CYDs) from a trace build with
+		 * the full 0..4095 range: four corner taps, a bottom-centre and a
+		 * centre tap, least-squares with corners taken as 6 px inside the
+		 * edge. The upstream values (559/3818/321/3626) put this unit's taps
+		 * ~6 px left and ~7 px high on average; these bring the corners to
+		 * within ~4 px. The centre tap still read ~20 px high: the vertical
+		 * channel bows mid-range on this panel too (as the 2026-07-21 note
+		 * above found on upstream's unit), or that tap was off. */
+		min-x = <467>;
+		max-x = <3717>;
+		min-y = <252>;
+		max-y = <3583>;
 
 		z-threshold = <400>;
 		/* Default is a single raw sample per report -- visibly jittery
