@@ -34,7 +34,7 @@ py_refuse_unless() {	# <major.minor floor> <what needs it>
 	echo "       Set BLINK_PYTHON to one that is, e.g. BLINK_PYTHON=python3.13." >&2
 	exit 1
 }
-REPO="${OTA_REPO:-KfirLevy258/Blink}"
+REPO="${OTA_REPO:-johnrufusone/Blink}"
 REPO_URL="${OTA_REPO_URL:-https://github.com/$REPO.git}"
 TAG="v$(sed -n 's/#define BLINK_FW_VERSION "\(.*\)"/\1/p' "$ROOT/firmware/src/version.h")"
 
