@@ -30,6 +30,7 @@ static const struct {
 	const char *version;
 	const char *lines;
 } NOTES[] = {
+	{ "1.5.3", "Updates now come from Rufus" },
 	{ "1.5.2", "Tap the dots for all sessions\nQuiet hours dim it at night" },
 	{ "1.5.1", "Works on Ubuntu 24.04 again" },
 	{ "1.5.0", "Works over your home WiFi\nKeeps figures fresh, if you ask" },
