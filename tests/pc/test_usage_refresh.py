@@ -326,13 +326,13 @@ def test_no_cache_and_no_run_yet_is_due():
     assert _due(cache_at=None, state=State()) is True
 
 
-def test_a_terminal_used_14_minutes_ago_blocks_it_and_16_does_not():
-    assert _due(other_at=NOW - 14 * 60) is False
-    assert _due(other_at=NOW - 16 * 60) is True
+def test_a_terminal_used_4_minutes_ago_blocks_it_and_6_does_not():
+    assert _due(other_at=NOW - 4 * 60) is False
+    assert _due(other_at=NOW - 6 * 60) is True
 
 
-def test_a_desktop_chat_reading_10_minutes_old_blocks_it():
-    assert _due(other_at=NOW - 10 * 60) is False
+def test_a_desktop_chat_reading_4_minutes_old_blocks_it():
+    assert _due(other_at=NOW - 4 * 60) is False
 
 
 def test_a_spend_seat_with_a_fresh_status_line_is_not_due():
@@ -340,18 +340,31 @@ def test_a_spend_seat_with_a_fresh_status_line_is_not_due():
     assert _due(other_at=NOW - 30) is False
 
 
-def test_linux_with_no_idle_figure_and_no_other_activity_is_not_due():
-    # Nobody can be shown to be here: a desk left on overnight.
+def test_linux_with_no_idle_figure_and_no_other_activity_waits_for_the_away_timer():
+    # Nobody can be shown to be here: a desk left on overnight. Cloud
+    # sessions still spend the account, so the slower timer still runs.
     assert _due(idle_s=None) is False
     assert _due(idle_s=None, other_at=NOW - ur.IDLE_LIMIT_S) is False
-    assert _due(idle_s=None, other_at=NOW - 8 * 3600) is False
+    away = dict(cache_at=NOW - ur.AWAY_REFRESH_S,
+                state=State(last_run_at=NOW - ur.AWAY_REFRESH_S))
+    assert _due(idle_s=None, other_at=NOW - 8 * 3600, **away) is True
+    assert _due(idle_s=None, **away) is True
+
+
+def test_away_from_the_computer_the_timer_slows_but_does_not_stop():
+    idle = float(ur.IDLE_LIMIT_S * 8)
+    assert _due(idle_s=idle) is False
+    assert _due(idle_s=idle, cache_at=NOW - ur.AWAY_REFRESH_S,
+                state=State(last_run_at=NOW - ur.AWAY_REFRESH_S)) is True
+    assert _due(idle_s=idle, cache_at=NOW - ur.AWAY_REFRESH_S,
+                state=State(last_run_at=NOW - ur.AWAY_REFRESH_S + 1)) is False
 
 
 def test_linux_with_other_activity_in_the_last_30_minutes_is_due():
-    # Past the 15-minute freshness rule, inside the 30-minute presence one.
-    assert _due(idle_s=None, other_at=NOW - 20 * 60) is True
-    # Fresher than 15 minutes is a source that already has the figure.
-    assert _due(idle_s=None, other_at=NOW - 10 * 60) is False
+    # Past the 5-minute freshness rule, inside the 30-minute presence one.
+    assert _due(idle_s=None, other_at=NOW - 10 * 60) is True
+    # Fresher than 5 minutes is a source that already has the figure.
+    assert _due(idle_s=None, other_at=NOW - 4 * 60) is False
 
 
 def test_a_real_idle_reading_ignores_other_activity_for_presence():
@@ -510,7 +523,7 @@ def test_tick_does_not_run_when_not_due(tmp_path, monkeypatch, capsys):
         ran.append(argv)
         raise AssertionError("ran")
     t = _Watch(tmp_path, monkeypatch, runner=runner,
-               other=NOW - 5 * 60)
+               other=NOW - 4 * 60)
     monkeypatch.setattr(ur, "find_claude", lambda home: "/x/claude")
     t.w.tick_once()
     t.other[0] = None
@@ -530,7 +543,7 @@ def test_the_idle_probe_is_asked_only_when_all_else_says_due(tmp_path,
     t.w.tick_once()
     assert t.idle_asked == 0
     t.idle_s[0] = float(ur.IDLE_LIMIT_S + 1)
-    t.clock[0] = NOW + 3600
+    t.clock[0] = NOW + ur.AWAY_REFRESH_S - 2 * 60   # due at the desk, not yet away
     monkeypatch.setattr(ur, "find_claude", lambda home: "/x/claude")
     t.w.tick_once()
     assert t.idle_asked == 1 and t.state() == State()
@@ -1805,16 +1818,17 @@ def test_a_claude_cmd_in_the_current_folder_is_never_found_on_windows(
 
 # --- no refresh at night, and what a refresh counts as ----------------------
 
-def test_a_linux_tick_with_nothing_else_going_on_never_runs(tmp_path,
-                                                           monkeypatch):
-    _write_config(pathlib.Path(os.environ["HOME"]), NOW - 3600)
+def test_a_linux_tick_with_nothing_else_going_on_runs_only_on_the_away_timer(
+        tmp_path, monkeypatch):
+    _write_config(pathlib.Path(os.environ["HOME"]), NOW - ur.REFRESH_AFTER_S - 60)
     t = _Watch(tmp_path, monkeypatch, idle_s=None,
                runner=lambda *a, **k: 1 / 0)
     monkeypatch.setattr(ur, "find_claude", lambda home: "/x/claude")
-    t.w.tick_once()
-    t.clock[0] = NOW + 8 * 3600
-    t.w.tick_once()
+    t.w.tick_once()                     # due at a desk, not for an empty one
     assert t.state() == State()
+    t.clock[0] = NOW + ur.AWAY_REFRESH_S
+    t.w.tick_once()
+    assert t.state().last_run_at == NOW + ur.AWAY_REFRESH_S
 
 
 @pytest.mark.allow_claude_launch
@@ -2553,9 +2567,10 @@ def test_a_turn_with_nobody_at_the_desk_still_refreshes(tmp_path,
     # gate: a turn that ends (an unattended session) still moves the dial.
     t, runs = _poke_watch(tmp_path, monkeypatch,
                           idle_s=float(ur.IDLE_LIMIT_S * 8), other=None)
-    _write_config(t.home, NOW - 3600)     # stale: the timer would want to run
+    # Stale for a desk, not yet for an empty one: the away timer holds it.
+    _write_config(t.home, NOW - ur.REFRESH_AFTER_S - 60)
     t.w.tick_once()
-    assert runs == []                     # ...and the idle gate holds it
+    assert runs == []
     t.w.poke(NOW - ur.POKE_DELAY_S)
     t.w.tick_once()
     assert len(runs) == 1

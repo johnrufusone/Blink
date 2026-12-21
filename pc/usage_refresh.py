@@ -45,13 +45,26 @@ from . import idle as idle_probe
 
 SETTING = "usage-refresh"
 
-FRESH_SOURCE_S = 15 * 60
+# How young another Claude reading must be to stand in for a run. Was 15
+# minutes; this fork shortened it to USAGE_REUSE_S because the figures are
+# account-wide: a terminal's status line from ten minutes ago says nothing
+# about what cloud sessions (claude.ai/code, a project's threads) have spent
+# since, and those never draw a status line on this desk.
+FRESH_SOURCE_S = 5 * 60
 # The timer's spacing, for the cache's age and between two of its runs. Was
 # 25 minutes; at 10 a desk whose only source is this refresh (an account on
 # which Claude Desktop writes no five-hour record, PR #36) sees the dial at
 # most 10 minutes behind while someone is at the computer, at no cost: every
 # run is the zero-turn, zero-cost /usage the judge checks.
-REFRESH_AFTER_S = 10 * 60
+# This fork (2026-12-21) runs it every 5 minutes, Claude Code's own reuse
+# window (USAGE_REUSE_S): a run sooner than that is answered from the last
+# one and would only be inconclusive. Same zero-turn, zero-cost command.
+REFRESH_AFTER_S = 5 * 60
+# With nobody at the computer, upstream stopped the timer altogether. Cloud
+# sessions keep spending the same account while the desk is empty, so this
+# fork keeps a slower timer running then instead: the dial is at most this
+# far behind when the person sits back down. Still the zero-cost /usage.
+AWAY_REFRESH_S = 15 * 60
 # A Claude Code turn that has just ended (Stop or StopFailure in a session's
 # slot, or the session's <sid>.ended) asks for /usage about POKE_DELAY_S
 # after it (RefreshWatch.poke, poke_due): past REFRESH_AFTER_S and the idle
@@ -526,15 +539,22 @@ def due(now, *, enabled, native, board_alive, idle_s, cache_at, other_at,
     Claude Code is used, the running count already adds what each session
     costs. `idle_s` None is an OS that cannot say (Linux): then only another
     source's activity inside IDLE_LIMIT_S says someone is here (at_computer).
+    With nobody there, this fork keeps a slower AWAY_REFRESH_S timer where
+    upstream stopped, so cloud sessions' spending still reaches the dial.
     `cache_at` None is no cache of this login's yet, which is due."""
     other_at = _seen_at(now, other_at)
-    return bool(
-        enabled and native and board_alive
-        and state.off_reason == ""
-        and at_computer(now, idle_s, other_at)
-        and (other_at is None or now - other_at >= FRESH_SOURCE_S)
-        and (cache_at is None or now - cache_at >= REFRESH_AFTER_S)
-        and now - state.last_run_at >= spacing(state))
+    if not (enabled and native and board_alive
+            and state.off_reason == ""
+            and (other_at is None or now - other_at >= FRESH_SOURCE_S)
+            and (cache_at is None or now - cache_at >= REFRESH_AFTER_S)
+            and now - state.last_run_at >= spacing(state)):
+        return False
+    # Asked last: on macOS and Windows the idle reading is a probe. Away from
+    # the computer the timer slows to AWAY_REFRESH_S instead of stopping.
+    if at_computer(now, idle_s, other_at):
+        return True
+    return ((cache_at is None or now - cache_at >= AWAY_REFRESH_S)
+            and now - state.last_run_at >= AWAY_REFRESH_S)
 
 
 def poke_gap(state):
