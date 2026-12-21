@@ -84,7 +84,7 @@ One file. Download it, run it, delete it. It copies itself to `~/.blink/bin`, fi
 
 ```bash
 # macOS (Apple silicon)
-curl -fsSL https://github.com/KfirLevy258/Blink/releases/latest/download/blink-macos-arm64.tar.gz | tar xz && ./blink/blink
+curl -fsSL https://github.com/johnrufusone/Blink/releases/latest/download/blink-macos-arm64.tar.gz | tar xz && ./blink/blink
 # macOS (Intel):  .../blink-macos-x86_64.tar.gz
 # Linux:          .../blink-linux-x86_64.tar.gz
 #                 (needs glibc 2.39 or newer: Ubuntu 24.04, Debian 13, Fedora 40)
@@ -94,7 +94,7 @@ curl -fsSL https://github.com/KfirLevy258/Blink/releases/latest/download/blink-m
 On Windows, in PowerShell or Command Prompt:
 
 ```
-curl.exe -fsSL -o blink.zip https://github.com/KfirLevy258/Blink/releases/latest/download/blink-windows-x86_64.zip && tar -xf blink.zip && .\blink\blink.exe
+curl.exe -fsSL -o blink.zip https://github.com/johnrufusone/Blink/releases/latest/download/blink-windows-x86_64.zip && tar -xf blink.zip && .\blink\blink.exe
 ```
 
 Windows on Arm (Snapdragon laptops, Surface Pro X) gets the Arm64 build of the USB chip's driver, and works: tested on Windows 11 on Arm with a real board. The rest of BLINK's Windows checks were done on an x64 PC.

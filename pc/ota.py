@@ -35,7 +35,10 @@ import urllib.request
 # 75 s of every firmware flash (user-reported 2026-08-30).
 NO_WINDOW = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
 
-RELEASE_BASE = "https://github.com/KfirLevy258/Blink/releases/latest/download/"
+# This fork (johnrufusone/Blink) publishes its own releases, signed with its own
+# MCUboot and manifest keys, so boards flashed from it take only its updates.
+RELEASE_REPO = "johnrufusone/Blink"
+RELEASE_BASE = f"https://github.com/{RELEASE_REPO}/releases/latest/download/"
 MANIFEST_URL = RELEASE_BASE + "manifest.json"
 FIRMWARE_URL = RELEASE_BASE + "blink-fw.bin"
 
